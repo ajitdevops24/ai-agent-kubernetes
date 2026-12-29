@@ -32,6 +32,28 @@ original prompts are kept in:
 INITIAL_PROMPTS.md
 ```
 
+## Browser screenshots
+
+The current browser evidence is stored under:
+
+```text
+screenshots/
+```
+
+- [`agent-status-tool.png`](./screenshots/agent-status-tool.png) — status tool
+  response with current Running, previous OOMKilled, exit 137, and restart
+  count.
+- [`agent-4b-diagnosis.png`](./screenshots/agent-4b-diagnosis.png) — 4b model
+  full workflow with status, logs, events, and deployment history.
+
+### Status tool output
+
+![Pod status tool output](./screenshots/agent-status-tool.png)
+
+### Full 4b workflow
+
+![4b full tool workflow](./screenshots/agent-4b-diagnosis.png)
+
 The project evolved from file/log input to live read-only Kubernetes tools.
 The current agent uses live `kubectl` commands instead of reading a local log
 file as the primary input.
@@ -81,6 +103,62 @@ Python tools
 kubectl --> kind Kubernetes cluster
 
 Ollama --> qwen3:4b
+```
+
+Detailed runtime flow:
+
+```text
+Browser / ADK Dev UI
+    |
+    | HTTP localhost:8080
+    v
+FastAPI app.fast_api_app:app
+    |
+    +--> /healthz
+    +--> /readyz
+    +--> /dev-ui
+    +--> /run_sse
+    +--> /apps/app
+    |
+    | ADK App / Runner
+    v
+k8s_investigator Agent
+    |
+    +--> Ollama 127.0.0.1:11434
+    |       |
+    |       +--> qwen3:4b
+    |
+    +--> Tool calls
+            |
+            +--> get_pod_status
+            +--> get_pod_logs
+            +--> get_pod_events
+            +--> get_deployment_history
+                    |
+                    | subprocess kubectl, shell=False
+                    v
+Dedicated kubeconfig
+/home/ajit/.kube/k8s-investigator.config
+                    |
+                    | ServiceAccount token
+                    v
+Kubernetes API server
+kind-aiagent-k8s-cluster
+                    |
+                    +--> Pod status/logs/events
+                    +--> Deployment/ReplicaSet history
+```
+
+Systemd process management:
+
+```text
+ollama.service
+    |
+    +--> k8s-investigator.service
+             |
+             +--> uvicorn app.fast_api_app:app
+                      |
+                      +--> 127.0.0.1:8080
 ```
 
 The host-local server uses:
