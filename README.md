@@ -110,6 +110,14 @@ OOMKilled, exit code 137, and restart count 14.
 The 4b model workflow calls status, logs, events, and deployment history,
 then produces a grounded OOM diagnosis.
 
+### Nginx ImagePullBackOff workflow
+
+![Nginx ImagePullBackOff workflow](./k8s-investigator/screenshots/agent-nginx-crashloopbackoff.png)
+
+The browser output shows a live nginx pod investigation with pod logs, events,
+and deployment history. The agent identifies an image pull failure and
+recommends checking the deployment image tag and registry access.
+
 ## Quick start
 
 ```bash

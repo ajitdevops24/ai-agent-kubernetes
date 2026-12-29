@@ -45,6 +45,8 @@ screenshots/
   count.
 - [`agent-4b-diagnosis.png`](./screenshots/agent-4b-diagnosis.png) — 4b model
   full workflow with status, logs, events, and deployment history.
+- [`agent-nginx-crashloopbackoff.png`](./screenshots/agent-nginx-crashloopbackoff.png)
+  — nginx live pod investigation with image pull failure evidence.
 
 ### Status tool output
 
@@ -53,6 +55,10 @@ screenshots/
 ### Full 4b workflow
 
 ![4b full tool workflow](./screenshots/agent-4b-diagnosis.png)
+
+### Nginx ImagePullBackOff workflow
+
+![Nginx ImagePullBackOff workflow](./screenshots/agent-nginx-crashloopbackoff.png)
 
 The project evolved from file/log input to live read-only Kubernetes tools.
 The current agent uses live `kubectl` commands instead of reading a local log
