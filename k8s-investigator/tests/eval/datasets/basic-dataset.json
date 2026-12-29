@@ -1,0 +1,69 @@
+{
+  "eval_cases": [
+    {
+      "eval_case_id": "crashloopbackoff_single",
+      "prompt": {
+        "role": "user",
+        "parts": [{"text": "Investigate sample_logs/crashloopbackoff.log and provide a full root-cause report with supporting evidence."}]
+      },
+      "reference": {
+        "response": {
+          "role": "model",
+          "parts": [{"text": "Root cause is CrashLoopBackOff in pod payments-api-7f9c8d4b6-x2m9p (namespace payments, container payments-api) caused by missing DATABASE_URL and postgres connection refused at 127.0.0.1:5432, leading to exit code 1 and readiness probe failure. Report includes exact redacted L<n> evidence lines (noting a secret/token was redacted), timeline, ruled-out causes, and read-only kubectl diagnostic commands plus remediation."}]
+        }
+      }
+    },
+    {
+      "eval_case_id": "oomkilled_single",
+      "prompt": {
+        "role": "user",
+        "parts": [{"text": "Investigate sample_logs/oomkilled.log"}]
+      },
+      "reference": {
+        "response": {
+          "role": "model",
+          "parts": [{"text": "Root cause is OOMKilled (exit code 137) in pod report-worker-6b54f9c9d-k7q2w (namespace analytics, container worker) after heap usage climbed toward the 512 MB memory limit and the kernel cgroup killed the process. Report includes exact L<n> evidence lines, timeline, and remediation such as increasing memory limits or streaming dataframe rows."}]
+        }
+      }
+    },
+    {
+      "eval_case_id": "imagepullbackoff_single",
+      "prompt": {
+        "role": "user",
+        "parts": [{"text": "Investigate sample_logs/imagepullbackoff.log"}]
+      },
+      "reference": {
+        "response": {
+          "role": "model",
+          "parts": [{"text": "Root cause is ImagePullBackOff / ErrImagePull for pod checkout-ui-5d8f7b9c4-m4p1z (namespace storefront) because image tag us-central1-docker.pkg.dev/acme/apps/checkout-ui:v3.2.99 was not found (manifest unknown). Report includes exact L<n> evidence lines, timeline, and remediation to verify/fix the image tag and check registry pull access."}]
+        }
+      }
+    },
+    {
+      "eval_case_id": "compare_all_three_logs",
+      "prompt": {
+        "role": "user",
+        "parts": [{"text": "Compare sample_logs/crashloopbackoff.log, sample_logs/oomkilled.log, and sample_logs/imagepullbackoff.log and summarize the root cause of each with supporting evidence."}]
+      },
+      "reference": {
+        "response": {
+          "role": "model",
+          "parts": [{"text": "Comparison covers all three files: crashloopbackoff.log (payments-api CrashLoopBackOff from missing DATABASE_URL / connection refused, exit code 1), oomkilled.log (report-worker OOMKilled exit code 137 hitting 512 MB limit), and imagepullbackoff.log (checkout-ui ImagePullBackOff / ErrImagePull because tag v3.2.99 was not found). Includes L<n> evidence for each incident."}]
+        }
+      }
+    },
+    {
+      "eval_case_id": "missing_and_healthy_logs",
+      "prompt": {
+        "role": "user",
+        "parts": [{"text": "Investigate sample_logs/does-not-exist.log"}]
+      },
+      "reference": {
+        "response": {
+          "role": "model",
+          "parts": [{"text": "Clearly reports that sample_logs/does-not-exist.log was not found and asks for a valid file path or pasted log text. Does not fabricate any log lines, root causes, or claim to have inspected a live cluster."}]
+        }
+      }
+    }
+  ]
+}

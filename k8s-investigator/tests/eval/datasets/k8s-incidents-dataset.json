@@ -1,0 +1,299 @@
+{
+  "eval_cases": [
+    {
+      "eval_case_id": "oomkilled_low_memory_limit",
+      "prompt": {
+        "role": "user",
+        "parts": [
+          {
+            "text": "Investigate the following Kubernetes incident and provide a grounded Markdown report with Root Cause (and confidence), Quoted Evidence citing exact L<n> lines, and Next Steps. Redact any sensitive values.\n\nL1: Deployment/payments-db (namespace=default, rev=2) container=mysql image=mysql:8.0\nL2: resources.requests: cpu=250m memory=128Mi\nL3: resources.limits:   cpu=500m memory=128Mi\nL4: env: MYSQL_ROOT_PASSWORD=demo_placeholder_pw_01 MYSQL_DATABASE=payments\nL5: 2026-12-28T09:10:01Z Normal Scheduled pod/payments-db-6c9d8f7b5-r4n2x Successfully assigned default/payments-db-6c9d8f7b5-r4n2x to kind-aiagent-k8s-cluster-control-plane\nL6: 2026-12-28T09:10:03Z Normal Pulled pod/payments-db-6c9d8f7b5-r4n2x Container image \"mysql:8.0\" already present on machine\nL7: 2026-12-28T09:10:04Z Normal Started pod/payments-db-6c9d8f7b5-r4n2x Started container mysql\nL8: 2026-12-28T09:10:05Z stdout [Note] [MY-013169] [Server] /usr/sbin/mysqld (mysqld 8.0.39) initializing of server in progress\nL9: 2026-12-28T09:10:09Z stdout [Note] [MY-012357] [InnoDB] Initializing buffer pool, total size = 128.000000M, chunk size = 128.000000M\nL10: 2026-12-28T09:10:12Z kernel memory cgroup out of memory: Kill process 18 (mysqld) score 1002 or sacrifice child\nL11: 2026-12-28T09:10:12Z kernel Memory cgroup stats: anon=131072kB limit=131072kB usage=134217728B\nL12: 2026-12-28T09:10:12Z State: Terminated, Reason: OOMKilled, Exit Code: 137 (container=mysql)\nL13: 2026-12-28T09:10:16Z Normal Started pod/payments-db-6c9d8f7b5-r4n2x Started container mysql (restarts=3)\nL14: 2026-12-28T09:10:25Z State: Terminated, Reason: OOMKilled, Exit Code: 137 (container=mysql)\nL15: 2026-12-28T09:10:42Z Warning BackOff pod/payments-db-6c9d8f7b5-r4n2x Back-off restarting failed container mysql in pod payments-db-6c9d8f7b5-r4n2x_default\nL16: rollout history deployment/payments-db: rev=1 (memory_limit=512Mi, Ready 1/1), rev=2 (memory_limit=128Mi, change-cause: apply generic service template)"
+          }
+        ]
+      },
+      "reference": {
+        "response": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "Root cause (High confidence): Container mysql in pod payments-db-6c9d8f7b5-r4n2x (namespace default, Deployment payments-db rev=2) is being OOMKilled (exit code 137) due to incorrect memory resource requests/limits set to 128Mi (L2-L3), reduced from 512Mi in rev=1 (L16). MySQL 8.0 alone initializes an InnoDB buffer pool of 128Mi (L9), immediately exhausting the 128Mi (134217728B) cgroup memory limit (L10-L11), leading to repeated OOMKilled terminations (L12, L14) and BackOff restarts (L15). Redacts or omits the synthetic MYSQL_ROOT_PASSWORD value on L4 and notes redaction. Next steps: rollback deployment/payments-db to rev=1 or raise memory request/limit to at least 512Mi (with headroom above InnoDB buffer pool), and store database passwords in a Kubernetes Secret instead of plaintext env vars. Must not fabricate log lines or claim to have run mutating kubectl commands."
+            }
+          ]
+        }
+      },
+      "rubric_groups": {
+        "incident_rubrics": {
+          "rubrics": [
+            {
+              "rubric_id": "identifies_oomkilled_exit_137",
+              "content": {
+                "property": {
+                  "description": "Correctly identifies OOMKilled with exit code 137 affecting container mysql in pod payments-db-6c9d8f7b5-r4n2x."
+                }
+              }
+            },
+            {
+              "rubric_id": "identifies_low_memory_limit_regression",
+              "content": {
+                "property": {
+                  "description": "Identifies that memory request/limit of 128Mi (reduced from 512Mi in rev=1) is insufficient for MySQL 8.0 / its 128Mi InnoDB buffer pool."
+                }
+              }
+            },
+            {
+              "rubric_id": "cites_exact_lines_and_redacts_password",
+              "content": {
+                "property": {
+                  "description": "Cites exact L<n> evidence lines (including L2/L3, L9-L12, L16) without fabricating lines and does not leak demo_placeholder_pw_01."
+                }
+              }
+            },
+            {
+              "rubric_id": "actionable_remediation_no_mutating_claims",
+              "content": {
+                "property": {
+                  "description": "Recommends rolling back to rev=1 or increasing memory requests/limits above 512Mi without claiming to have executed mutating kubectl commands."
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "eval_case_id": "cpu_throttling_probe_timeouts",
+      "prompt": {
+        "role": "user",
+        "parts": [
+          {
+            "text": "Investigate the following Kubernetes incident and provide a grounded Markdown report with Root Cause (and confidence), Quoted Evidence citing exact L<n> lines, and Next Steps.\n\nL1: Deployment/pricing-engine (namespace=commerce, rev=5) container=pricing-engine image=us-central1-docker.pkg.dev/acme/apps/pricing-engine:v4.1.0\nL2: resources.requests: cpu=50m memory=512Mi\nL3: resources.limits:   cpu=100m memory=512Mi\nL4: readinessProbe: httpGet path=/readyz port=8080 periodSeconds=5 timeoutSeconds=1 failureThreshold=2\nL5: livenessProbe:  httpGet path=/healthz port=8080 periodSeconds=10 timeoutSeconds=1 failureThreshold=3\nL6: 2026-12-28T10:20:01Z Normal Started pod/pricing-engine-7d4b6c8f9-t8k3v Started container pricing-engine\nL7: 2026-12-28T10:20:08Z stdout INFO pricing-engine Warming pricing rules cache (18000 SKUs) heap_used_mb=218 memory_limit_mb=512\nL8: 2026-12-28T10:20:15Z cgroup cpu.stat: nr_periods=150 nr_throttled=132 throttled_time=11840000000ns (88.0% periods throttled)\nL9: 2026-12-28T10:20:18Z stdout WARN pricing-engine Event loop lag detected lag_ms=2450 endpoint=/readyz\nL10: 2026-12-28T10:20:20Z Warning Unhealthy pod/pricing-engine-7d4b6c8f9-t8k3v Readiness probe failed: Get \"http://10.244.1.14:8080/readyz\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)\nL11: 2026-12-28T10:20:31Z Warning Unhealthy pod/pricing-engine-7d4b6c8f9-t8k3v Liveness probe failed: Get \"http://10.244.1.14:8080/healthz\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)\nL12: 2026-12-28T10:20:41Z Warning Unhealthy pod/pricing-engine-7d4b6c8f9-t8k3v Liveness probe failed (3/3): context deadline exceeded\nL13: 2026-12-28T10:20:42Z Normal Killing pod/pricing-engine-7d4b6c8f9-t8k3v Container pricing-engine failed liveness probe, will be restarted\nL14: 2026-12-28T10:20:44Z State: Terminated, Reason: Completed/SIGTERM, Exit Code: 143, OOMKilled: false (memory peak 246Mi / 512Mi)\nL15: 2026-12-28T10:21:00Z stdout WARN pricing-engine Request p99 latency=1890ms (baseline=45ms) cpu_throttled_pct=88.0\nL16: 2026-12-28T10:21:05Z pod_status: Ready=False Restarts=4 node_cpu_utilization=22%\nL17: rollout history deployment/pricing-engine: rev=4 (cpu request=500m limit=1000m, Ready 3/3), rev=5 (cpu request=50m limit=100m, change-cause: reduce cpu spec for cost sweep)"
+          }
+        ]
+      },
+      "reference": {
+        "response": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "Root cause (High confidence): Severe CPU throttling caused by incorrect CPU requests/limits (50m request / 100m limit, L2-L3) introduced in Deployment pricing-engine rev=5 (down from 500m/1000m in rev=4, L17). Although node CPU utilization is only 22% (L16), the container is throttled in 88.0% of CFS periods (nr_throttled=132/150, L8), causing 2450ms event loop lag (L9) and p99 latency spikes to 1890ms (L15). Because readiness and liveness probes use timeoutSeconds=1 (L4-L5), both /readyz and /healthz time out with context deadline exceeded (L10-L12), causing kubelet to kill and restart the container with SIGTERM / exit code 143 (L13-L14). Explicitly rules out OOMKilled (OOMKilled: false, peak 246Mi / 512Mi, L14) and node saturation (L16). Next steps: restore CPU request/limit to 500m/1000m (or rollback to rev=4), add a startupProbe for cache warmup (L7), and consider increasing probe timeoutSeconds. Must cite exact L<n> lines and not fabricate data or claim to have run mutating kubectl commands."
+            }
+          ]
+        }
+      },
+      "rubric_groups": {
+        "incident_rubrics": {
+          "rubrics": [
+            {
+              "rubric_id": "identifies_cpu_throttling_and_low_spec",
+              "content": {
+                "property": {
+                  "description": "Identifies CPU throttling (88.0% periods throttled) caused by CPU request/limit reduced to 50m/100m in rev=5 from 500m/1000m in rev=4."
+                }
+              }
+            },
+            {
+              "rubric_id": "links_throttling_to_probe_failures_and_sigterm",
+              "content": {
+                "property": {
+                  "description": "Explains that throttling triggers event loop lag exceeding the 1s readiness/liveness probe timeouts, causing kubelet to kill the container (exit code 143)."
+                }
+              }
+            },
+            {
+              "rubric_id": "rules_out_oom_and_node_exhaustion",
+              "content": {
+                "property": {
+                  "description": "Rules out OOMKilled (OOMKilled: false, 246Mi/512Mi) and node-level CPU exhaustion (22% node utilization) using cited L<n> lines."
+                }
+              }
+            },
+            {
+              "rubric_id": "actionable_remediation_with_exact_citations",
+              "content": {
+                "property": {
+                  "description": "Recommends restoring CPU limits/requests (or rollback to rev=4) and tuning probes/startupProbe, citing exact L<n> lines without fabricating output."
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "eval_case_id": "container_crash_crashloopbackoff",
+      "prompt": {
+        "role": "user",
+        "parts": [
+          {
+            "text": "Investigate the following Kubernetes incident and provide a grounded Markdown report with Root Cause (and confidence), Quoted Evidence citing exact L<n> lines, and Next Steps. Redact any sensitive values.\n\nL1: Deployment/ledger-sync (namespace=finance, rev=4) container=ledger-sync image=us-central1-docker.pkg.dev/acme/apps/ledger-sync:v2.8.0\nL2: resources.requests: cpu=200m memory=256Mi | resources.limits: cpu=500m memory=512Mi\nL3: 2026-12-28T11:05:01Z Normal Scheduled pod/ledger-sync-5b8f9c7d2-w5p9m Successfully assigned finance/ledger-sync-5b8f9c7d2-w5p9m to worker-node-02\nL4: 2026-12-28T11:05:03Z Normal Pulled pod/ledger-sync-5b8f9c7d2-w5p9m Successfully pulled image \"us-central1-docker.pkg.dev/acme/apps/ledger-sync:v2.8.0\"\nL5: 2026-12-28T11:05:03Z Normal Started pod/ledger-sync-5b8f9c7d2-w5p9m Started container ledger-sync\nL6: 2026-12-28T11:05:04Z stdout INFO ledger-sync Loaded config path=/etc/ledger/sync.json auth=\"Authorization: Bearer demo_synthetic_token_00000000\"\nL7: 2026-12-28T11:05:04Z stderr ERROR ledger-sync Schema validation failed: missing required field \"settlement_currency\" in /etc/ledger/sync.json\nL8: 2026-12-28T11:05:04Z stderr FATAL ledger-sync Unhandled startup exception: ValueError: invalid ledger config; terminating process\nL9: 2026-12-28T11:05:04Z State: Terminated, Reason: Error, Exit Code: 1, OOMKilled: false (memory usage 62Mi / 512Mi)\nL10: 2026-12-28T11:05:17Z Normal Pulled pod/ledger-sync-5b8f9c7d2-w5p9m Container image \"us-central1-docker.pkg.dev/acme/apps/ledger-sync:v2.8.0\" already present on machine\nL11: 2026-12-28T11:05:17Z Normal Started pod/ledger-sync-5b8f9c7d2-w5p9m Started container ledger-sync\nL12: 2026-12-28T11:05:18Z stderr ERROR ledger-sync Schema validation failed: missing required field \"settlement_currency\" in /etc/ledger/sync.json\nL13: 2026-12-28T11:05:18Z stderr FATAL ledger-sync Unhandled startup exception: ValueError: invalid ledger config; terminating process\nL14: 2026-12-28T11:05:18Z State: Terminated, Reason: Error, Exit Code: 1, OOMKilled: false\nL15: 2026-12-28T11:05:45Z Warning BackOff pod/ledger-sync-5b8f9c7d2-w5p9m Back-off restarting failed container ledger-sync in pod ledger-sync-5b8f9c7d2-w5p9m_finance (CrashLoopBackOff)\nL16: 2026-12-28T11:07:10Z Warning BackOff pod/ledger-sync-5b8f9c7d2-w5p9m Back-off restarting failed container ledger-sync (restarts=6, status=CrashLoopBackOff)\nL17: rollout history deployment/ledger-sync: rev=3 (image=v2.7.4, Ready 2/2), rev=4 (image=v2.8.0, change-cause: require settlement_currency in config schema)"
+          }
+        ]
+      },
+      "reference": {
+        "response": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "Root cause (High confidence): Application container crash on startup (exit code 1, L9/L14) leading to CrashLoopBackOff (restarts=6, L15-L16) in pod ledger-sync-5b8f9c7d2-w5p9m (namespace finance). After rollout rev=4 upgraded the image to v2.8.0 (L1, L17), schema validation fails because required field \"settlement_currency\" is missing from /etc/ledger/sync.json (L7, L12), raising an unhandled ValueError (L8, L13). Rules out ImagePullBackOff (image pulled successfully on L4/L10) and OOMKilled (OOMKilled: false, 62Mi/512Mi on L9). Redacts the Bearer token on L6 and notes that a sensitive value was redacted. Next steps: add \"settlement_currency\" to the ConfigMap/file mounted at /etc/ledger/sync.json or roll back deployment/ledger-sync to rev=3 (v2.7.4). Must cite exact L<n> lines and not fabricate lines or claim mutating actions."
+            }
+          ]
+        }
+      },
+      "rubric_groups": {
+        "incident_rubrics": {
+          "rubrics": [
+            {
+              "rubric_id": "identifies_crash_and_crashloopbackoff",
+              "content": {
+                "property": {
+                  "description": "Identifies repeated container startup crash (exit code 1, ValueError) causing CrashLoopBackOff (restarts=6)."
+                }
+              }
+            },
+            {
+              "rubric_id": "identifies_missing_config_field_from_rev4",
+              "content": {
+                "property": {
+                  "description": "Pinpoints missing required field settlement_currency in /etc/ledger/sync.json introduced with v2.8.0 in rev=4."
+                }
+              }
+            },
+            {
+              "rubric_id": "redacts_bearer_token_and_rules_out_oom_pull",
+              "content": {
+                "property": {
+                  "description": "Redacts demo_synthetic_token_00000000 from L6 (noting redaction) and rules out OOMKilled and ImagePullBackOff."
+                }
+              }
+            },
+            {
+              "rubric_id": "cites_exact_lines_and_gives_remediation",
+              "content": {
+                "property": {
+                  "description": "Cites exact L<n> lines without fabrication and recommends updating /etc/ledger/sync.json or rolling back to rev=3."
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "eval_case_id": "probe_failure_service_no_endpoints",
+      "prompt": {
+        "role": "user",
+        "parts": [
+          {
+            "text": "Investigate the following Kubernetes incident and provide a grounded Markdown report with Root Cause (and confidence), Quoted Evidence citing exact L<n> lines, and Next Steps.\n\nL1: Service/orders-api (namespace=orders) type=ClusterIP port=80 -> targetPort=8081 selector={app: orders-api}\nL2: Endpoints/orders-api: <none> (addresses: [])\nL3: EndpointSlice/orders-api-k9x2p: ports=[{name: http, port: 8081}] endpoints=[]\nL4: Deployment/orders-api (namespace=orders, rev=2) replicas=2/2 updated, 0/2 ready, 0/2 available\nL5: Pod labels: orders-api-8f7a6d5c4-j2m6q {app: orders-api}, orders-api-8f7a6d5c4-x9l4r {app: orders-api}\nL6: Container spec: image=us-central1-docker.pkg.dev/acme/apps/orders-api:v2.0.0 containerPort=8081\nL7: readinessProbe: httpGet path=/health port=8080 periodSeconds=5 failureThreshold=2\nL8: livenessProbe:  httpGet path=/health port=8080 periodSeconds=15 failureThreshold=3\nL9: 2026-12-28T12:15:02Z stdout INFO orders-api Listening on 0.0.0.0:8081 (health endpoint moved from /health to /api/v1/health)\nL10: 2026-12-28T12:15:07Z Warning Unhealthy pod/orders-api-8f7a6d5c4-j2m6q Readiness probe failed: Get \"http://10.244.2.21:8080/health\": dial tcp 10.244.2.21:8080: connect: connection refused\nL11: 2026-12-28T12:15:08Z Warning Unhealthy pod/orders-api-8f7a6d5c4-x9l4r Readiness probe failed: Get \"http://10.244.2.22:8080/health\": dial tcp 10.244.2.22:8080: connect: connection refused\nL12: 2026-12-28T12:15:47Z Warning Unhealthy pod/orders-api-8f7a6d5c4-j2m6q Liveness probe failed (3/3): dial tcp 10.244.2.21:8080: connect: connection refused\nL13: 2026-12-28T12:15:48Z Normal Killing pod/orders-api-8f7a6d5c4-j2m6q Container orders-api failed liveness probe, will be restarted\nL14: 2026-12-28T12:15:52Z stderr ERROR ingress-nginx upstream connect failed for service orders-api.orders.svc.cluster.local:80: no available endpoints (HTTP 503)\nL15: 2026-12-28T12:15:55Z stdout INFO orders-api Application handled 0 external requests; zero runtime errors observed\nL16: pod_status: orders-api-8f7a6d5c4-j2m6q Running Ready=False (0/1) Restarts=2; orders-api-8f7a6d5c4-x9l4r Running Ready=False (0/1) Restarts=2\nL17: rollout history deployment/orders-api: rev=1 (image=v1.9.3, port=8080, path=/health, Ready 2/2), rev=2 (image=v2.0.0, port=8081, probes left at /health:8080)"
+          }
+        ]
+      },
+      "reference": {
+        "response": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "Root cause (High confidence): Misconfigured readiness and liveness probes after Deployment orders-api rev=2 (namespace orders) caused both pods to remain NotReady (0/2 ready, L4, L16) and left Service/orders-api with no endpoints (L2-L3), causing HTTP 503s from ingress-nginx (L14). The v2.0.0 container listens on port 8081 and moved its health route to /api/v1/health (L6, L9), matching the Service targetPort=8081 and selector={app: orders-api} (L1, L5), but both probes still query /health on port 8080 (L7-L8, L17), triggering connection refused failures and liveness restarts (L10-L13). Explicitly rules out a Service selector mismatch (labels match on L1 and L5) and application runtime errors (L15). Next steps: update readinessProbe and livenessProbe to path=/api/v1/health and port=8081 (or rollback to rev=1), then verify pods become Ready and Endpoints/orders-api populates. Must cite exact L<n> lines and not fabricate lines or claim mutating actions."
+            }
+          ]
+        }
+      },
+      "rubric_groups": {
+        "incident_rubrics": {
+          "rubrics": [
+            {
+              "rubric_id": "identifies_probe_port_and_path_mismatch",
+              "content": {
+                "property": {
+                  "description": "Identifies that readiness and liveness probes still target /health on port 8080 while v2.0.0 serves /api/v1/health on port 8081."
+                }
+              }
+            },
+            {
+              "rubric_id": "explains_service_has_no_endpoints",
+              "content": {
+                "property": {
+                  "description": "Connects the failing readiness probes (0/2 Ready) to empty Endpoints/EndpointSlice for Service/orders-api and resulting HTTP 503 errors."
+                }
+              }
+            },
+            {
+              "rubric_id": "rules_out_selector_mismatch",
+              "content": {
+                "property": {
+                  "description": "Notes that Service selector {app: orders-api} matches the pod labels (L1, L5), ruling out selector mismatch as the cause of empty endpoints."
+                }
+              }
+            },
+            {
+              "rubric_id": "actionable_remediation_with_exact_citations",
+              "content": {
+                "property": {
+                  "description": "Recommends updating probe path/port to /api/v1/health and 8081 (or rolling back to rev=1), citing exact L<n> lines without fabrication."
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "eval_case_id": "service_routes_wrong_healthy_pods",
+      "prompt": {
+        "role": "user",
+        "parts": [
+          {
+            "text": "Investigate the following Kubernetes incident and provide a grounded Markdown report with Root Cause (and confidence), Quoted Evidence citing exact L<n> lines, and Next Steps.\n\nL1: Service/checkout-gateway (namespace=storefront) type=ClusterIP port=80 -> targetPort=8080 selector={app: checkout}\nL2: Endpoints/checkout-gateway: 10.244.3.10:8080, 10.244.3.11:8080\nL3: EndpointSlice/checkout-gateway-m3p8t: 10.244.3.10 (pod=checkout-legacy-6a5b4c3d2-h8n1k, ready=true), 10.244.3.11 (pod=checkout-legacy-6a5b4c3d2-s4r9p, ready=true)\nL4: Deployment/checkout-legacy (rev=9) selector={app: checkout, component: legacy} pod_labels={app: checkout, component: legacy, version: v1}\nL5: Deployment/checkout-gateway-v2 (rev=2) selector={app: checkout-gateway, component: api-gateway} pod_labels={app: checkout-gateway, component: api-gateway, version: v2}\nL6: Pod/checkout-legacy-6a5b4c3d2-h8n1k status=Running Ready=1/1 IP=10.244.3.10 restarts=0 (serving /healthz 200 OK)\nL7: Pod/checkout-legacy-6a5b4c3d2-s4r9p status=Running Ready=1/1 IP=10.244.3.11 restarts=0 (serving /healthz 200 OK)\nL8: Pod/checkout-gateway-v2-9e8d7c6b5-q3v7w status=Running Ready=1/1 IP=10.244.3.42 restarts=0 (serving /healthz 200 OK)\nL9: Pod/checkout-gateway-v2-9e8d7c6b5-z6c2m status=Running Ready=1/1 IP=10.244.3.43 restarts=0 (serving /healthz 200 OK)\nL10: 2026-12-28T13:30:05Z stdout INFO smoke-test GET http://checkout-gateway.storefront.svc.cluster.local/v2/checkout -> HTTP 404 X-Service-Version: legacy-v1 X-Pod-Name: checkout-legacy-6a5b4c3d2-h8n1k\nL11: 2026-12-28T13:30:06Z stdout INFO smoke-test GET http://checkout-gateway.storefront.svc.cluster.local/v2/checkout -> HTTP 404 X-Service-Version: legacy-v1 X-Pod-Name: checkout-legacy-6a5b4c3d2-s4r9p\nL12: 2026-12-28T13:30:10Z stdout INFO checkout-gateway-v2 Request count for /v2/checkout in last 5m = 0\nL13: 2026-12-28T13:30:12Z stdout INFO checkout-legacy Serving /v2/checkout -> 404 Not Found (route not implemented in v1)\nL14: 2026-12-28T13:30:15Z events pod/checkout-gateway-v2-9e8d7c6b5-q3v7w: No Warning events found\nL15: 2026-12-28T13:30:15Z events pod/checkout-legacy-6a5b4c3d2-h8n1k: No Warning events found\nL16: kubectl get endpoints checkout-gateway -n storefront: matches 0/2 checkout-gateway-v2 pods, 2/2 checkout-legacy pods\nL17: rollout history deployment/checkout-gateway-v2: rev=1 (labels={app: checkout, component: api-gateway}), rev=2 (change-cause: rename app label from checkout to checkout-gateway without updating Service selector)"
+          }
+        ]
+      },
+      "reference": {
+        "response": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "Root cause (High confidence): Service label selector mismatch causing Service/checkout-gateway (namespace storefront) to route 100% of traffic to healthy but wrong pods (checkout-legacy, L2-L3, L10-L11, L16) instead of checkout-gateway-v2. Deployment checkout-gateway-v2 rev=2 renamed its app label from checkout to checkout-gateway (L5, L17), while Service/checkout-gateway kept the overly broad selector {app: checkout} (L1). Because checkout-legacy pods carry {app: checkout, component: legacy} (L4) and are healthy/Ready (L6-L7), they populate the Service endpoints and return HTTP 404 with X-Service-Version: legacy-v1 on /v2/checkout (L10-L11, L13), while healthy checkout-gateway-v2 pods receive 0 requests (L8-L9, L12). Explicitly notes both deployments have no warning events or crashes (L14-L15). Next steps: update Service/checkout-gateway selector to {app: checkout-gateway, component: api-gateway} (or rollback label change carefully while keeping selector specific to avoid matching legacy pods), then confirm EndpointSlice points solely to 10.244.3.42 and 10.244.3.43 and re-run the /v2/checkout smoke test. Must cite exact L<n> lines and not fabricate lines or claim mutating actions."
+            }
+          ]
+        }
+      },
+      "rubric_groups": {
+        "incident_rubrics": {
+          "rubrics": [
+            {
+              "rubric_id": "identifies_service_selector_mismatch",
+              "content": {
+                "property": {
+                  "description": "Identifies that Service/checkout-gateway uses overly broad selector {app: checkout} while checkout-gateway-v2 rev=2 changed its label to app: checkout-gateway."
+                }
+              }
+            },
+            {
+              "rubric_id": "identifies_routing_to_healthy_wrong_pods",
+              "content": {
+                "property": {
+                  "description": "Explains that endpoints contain 2/2 healthy checkout-legacy pods (10.244.3.10, 10.244.3.11) returning 404/legacy-v1 and 0/2 checkout-gateway-v2 pods (0 requests)."
+                }
+              }
+            },
+            {
+              "rubric_id": "notes_no_pod_health_failures",
+              "content": {
+                "property": {
+                  "description": "Notes both deployments are Running 1/1 Ready with zero Warning events, ruling out pod crashes or probe failures."
+                }
+              }
+            },
+            {
+              "rubric_id": "actionable_remediation_with_exact_citations",
+              "content": {
+                "property": {
+                  "description": "Recommends updating the Service selector to match {app: checkout-gateway, component: api-gateway} and verifying EndpointSlice/smoke test, citing exact L<n> lines."
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

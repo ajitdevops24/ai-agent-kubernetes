@@ -1,0 +1,20 @@
+metrics_to_run:
+  - ollama_response_quality
+
+# Threshold 4.0 on the 1-5 judge scale equals the 0.8 (80%) bar from .agents-cli-spec.md.
+thresholds:
+  ollama_response_quality: 4.0
+
+custom_metrics:
+  # Local offline LLM-as-judge via Ollama (see ollama_response_quality.py).
+  # Defaults to OLLAMA_API_BASE=http://localhost:11434 and OLLAMA_JUDGE_MODEL=qwen3:1.7b.
+  - name: ollama_response_quality
+    custom_function_file: ollama_response_quality.py
+  # Cloud LLM-as-judge (see response_quality.py). Requires ADC or GEMINI_API_KEY.
+  - name: custom_response_quality
+    custom_function_file: response_quality.py
+  - name: agent_turn_count
+    custom_function: |
+      def evaluate(instance):
+          turns = (instance.get("agent_data") or {}).get("turns", [])
+          return {'score': len(turns)}
